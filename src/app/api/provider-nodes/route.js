@@ -32,11 +32,23 @@ export async function GET() {
   }
 }
 
+function sanitizeCustomHeaders(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const cleaned = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const key = String(k).trim();
+    if (!key) continue;
+    cleaned[key] = v == null ? "" : String(v);
+  }
+  return Object.keys(cleaned).length > 0 ? cleaned : undefined;
+}
+
 // POST /api/provider-nodes - Create provider node
 export async function POST(request) {
   try {
     const body = await request.json();
-    const { name, prefix, apiType, baseUrl, type } = body;
+    const { name, prefix, apiType, baseUrl, type, customHeaders } = body;
+    const sanitizedHeaders = sanitizeCustomHeaders(customHeaders);
 
     if (!name?.trim()) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
@@ -61,6 +73,7 @@ export async function POST(request) {
         apiType,
         baseUrl: (baseUrl || OPENAI_COMPATIBLE_DEFAULTS.baseUrl).trim(),
         name: name.trim(),
+        ...(sanitizedHeaders ? { customHeaders: sanitizedHeaders } : {}),
       });
       return NextResponse.json({ node }, { status: 201 });
     }
@@ -113,6 +126,7 @@ export async function POST(request) {
         prefix: prefix.trim(),
         baseUrl: sanitizedBaseUrl,
         name: name.trim(),
+        ...(sanitizedHeaders ? { customHeaders: sanitizedHeaders } : {}),
       });
       return NextResponse.json({ node }, { status: 201 });
     }
